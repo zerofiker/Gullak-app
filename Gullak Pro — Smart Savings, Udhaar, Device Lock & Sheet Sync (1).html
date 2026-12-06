@@ -1,0 +1,1325 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#041d17" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Gullak Pro" />
+  <link id="appFavicon" rel="icon" type="image/png" href="./gullak-icon.png" />
+  <link rel="apple-touch-icon" href="./gullak-icon.png" />
+  <link id="appManifest" rel="manifest" />
+  <title>Gullak Pro — Smart Savings, Udhaar, Device Lock &amp; Sheet Sync</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          colors: {
+            emeraldDeep: '#062c22',
+            emeraldCard: '#0b3b2e',
+            goldAccent: '#eab308'
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    .glass {
+      background: rgba(11, 59, 46, 0.55);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(52, 211, 153, 0.18);
+    }
+    html:not(.dark) .glass {
+      background: rgba(255, 255, 255, 0.88);
+      border: 1px solid rgba(16, 185, 129, 0.22);
+    }
+    .gullak-bubble {
+      box-shadow: 0 12px 35px -6px rgba(16, 185, 129, 0.55), 0 0 0 3px rgba(234, 179, 8, 0.35);
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .gullak-bubble:hover {
+      transform: translateY(-3px) scale(1.03);
+      box-shadow: 0 18px 40px -6px rgba(16, 185, 129, 0.7), 0 0 0 4px rgba(234, 179, 8, 0.55);
+    }
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-5px); }
+    }
+    .float-anim { animation: floatSlow 3.5s ease-in-out infinite; }
+    .privacy-active .sensitive-amt {
+      filter: blur(7px);
+      user-select: none;
+      transition: filter 0.2s ease;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-[#041d17] dark:text-slate-100 min-h-screen transition-colors duration-200">
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed top-4 right-4 z-50 hidden max-w-sm rounded-xl px-4 py-3 text-sm font-medium shadow-xl border transition-all"></div>
+
+  <!-- AUTH / APPROVAL / RECOVERY GATE -->
+  <div id="authScreen" class="min-h-screen flex items-center justify-center p-4">
+    <div class="w-full max-w-md glass rounded-3xl p-6 sm:p-8 shadow-2xl">
+      <div class="flex flex-col items-center text-center mb-6">
+        <img src="./gullak-icon.png" alt="Gullak 3D Icon" class="w-20 h-20 rounded-2xl shadow-lg mb-3 object-cover border border-amber-400/40" />
+        <h1 class="text-2xl font-extrabold tracking-tight">Gullak Cloud Vault</h1>
+        <p class="text-xs text-slate-500 dark:text-emerald-200/75 mt-1">Device-Tracked • Admin-Approved • 2-Code Recovery</p>
+        <div class="mt-2 inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-mono bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
+          <i data-lucide="smartphone" class="w-3.5 h-3.5"></i>
+          <span>Device: <strong id="currentDeviceBadge">DEV-...</strong></span>
+        </div>
+      </div>
+
+      <!-- Auth Mode Tabs -->
+      <div class="grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-200/70 dark:bg-black/30 mb-5 text-xs font-semibold">
+        <button id="tabBtnLogin" class="py-2 rounded-lg bg-emerald-600 text-white transition" onclick="switchAuthTab('login')">Login</button>
+        <button id="tabBtnRegister" class="py-2 rounded-lg text-slate-600 dark:text-slate-300 transition" onclick="switchAuthTab('register')">New Account</button>
+        <button id="tabBtnRecover" class="py-2 rounded-lg text-slate-600 dark:text-slate-300 transition" onclick="switchAuthTab('recover')">2-Code Recover</button>
+      </div>
+
+      <!-- 1. Login Form -->
+      <form id="loginForm" class="space-y-4" onsubmit="handleLogin(event)">
+        <div>
+          <label class="block text-xs font-semibold mb-1.5">User ID ya Email / Phone</label>
+          <input id="loginIdentifier" type="text" value="USR-001" required class="w-full rounded-xl px-3.5 py-2.5 text-sm bg-white dark:bg-black/35 border border-slate-300 dark:border-emerald-500/30 focus:outline-none focus:ring-2 focus:ring-emerald-500" placeholder="USR-001 ya email" />
+        </div>
+        <button type="submit" class="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-white font-bold text-sm shadow-lg transition">
+          Verify Device &amp; Enter Gullak
+        </button>
+        <div class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/25 text-xs text-amber-700 dark:text-amber-300">
+          <strong>Demo Accounts:</strong> <code class="font-mono">USR-001</code> (Approved) • <code class="font-mono">USR-002</code> (Pending Approval)
+        </div>
+      </form>
+
+      <!-- 2. New Account Request Form -->
+      <form id="registerForm" class="space-y-3.5 hidden" onsubmit="handleRegister(event)">
+        <div>
+          <label class="block text-xs font-semibold mb-1">Aapka Naam</label>
+          <input id="regName" type="text" required class="w-full rounded-xl px-3.5 py-2.5 text-sm bg-white dark:bg-black/35 border border-slate-300 dark:border-emerald-500/30 focus:outline-none focus:ring-2 focus:ring-emerald-500" placeholder="Jaise: Amit Kumar" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold mb-1">Email ya Mobile Number</label>
+          <input id="regContact" type="text" required class="w-full rounded-xl px-3.5 py-2.5 text-sm bg-white dark:bg-black/35 border border-slate-300 dark:border-emerald-500/30 focus:outline-none focus:ring-2 focus:ring-emerald-500" placeholder="amit@example.com ya 98765..." />
+        </div>
+        <div class="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-xs text-emerald-700 dark:text-emerald-200 space-y-1">
+          <p><strong>Auto Device Tracker:</strong> Aapka Device ID automatic lock hoga aur admin (<code class="font-mono">zerofiker@gmail.com</code>) ko email + Google Sheet approval request jayegi.</p>
+        </div>
+        <button type="submit" class="w-full py-3 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-slate-950 font-bold text-sm shadow-lg transition">
+          Request Approval &amp; Generate Codes
+        </button>
+      </form>
+
+      <!-- 3. 2-Code Recovery Form (After App Delete & Reinstall) -->
+      <form id="recoverForm" class="space-y-3.5 hidden" onsubmit="handleRecovery(event)">
+        <div>
+          <label class="block text-xs font-semibold mb-1">1. Recovery Code</label>
+          <input id="recCodeInput" type="text" required class="w-full rounded-xl px-3.5 py-2.5 text-sm font-mono bg-white dark:bg-black/35 border border-slate-300 dark:border-emerald-500/30 focus:outline-none focus:ring-2 focus:ring-emerald-500" placeholder="GUL-7492-AB" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold mb-1">2. Unicode Security Key</label>
+          <input id="recUnicodeInput" type="text" required class="w-full rounded-xl px-3.5 py-2.5 text-sm font-mono bg-white dark:bg-black/35 border border-slate-300 dark:border-emerald-500/30 focus:outline-none focus:ring-2 focus:ring-emerald-500" placeholder="🪙₹8X4K-💎9M2P" />
+        </div>
+        <div class="p-3 rounded-xl bg-sky-500/10 border border-sky-500/25 text-xs text-sky-700 dark:text-sky-200">
+          App delete karke dobara install kiya? Dono codes daalein—aapka naya Device ID link hokar poori purani history wapas aa jayegi.
+        </div>
+        <button type="submit" class="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-500 text-white font-bold text-sm shadow-lg transition">
+          Recover My Full History
+        </button>
+      </form>
+
+      <!-- Pending / Generated Codes Box -->
+      <div id="pendingBox" class="hidden mt-5 p-4 rounded-2xl bg-amber-500/15 border border-amber-400/40 text-xs space-y-2">
+        <div class="flex items-center gap-2 font-bold text-amber-500 text-sm">
+          <i data-lucide="clock" class="w-4 h-4"></i>
+          <span>Admin Approval Pending</span>
+        </div>
+        <p id="pendingMsg" class="text-slate-700 dark:text-slate-200"></p>
+        <div class="p-2.5 rounded-xl bg-black/25 font-mono space-y-1">
+          <div>Recovery Code: <strong id="newRecCode" class="text-amber-400"></strong></div>
+          <div>Unicode Key: <strong id="newUniCode" class="text-emerald-300"></strong></div>
+        </div>
+        <p class="text-[11px] opacity-80">Demo test ke liye neeche "Simulate Admin Approve" dabayein ya USR-001 se login karein.</p>
+        <button onclick="simulateApproveLatest()" class="w-full py-2 rounded-lg bg-emerald-600 text-white font-semibold hover:bg-emerald-500 transition">
+          Simulate Admin Approve in Sheet
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN APP SHELL -->
+  <div id="appShell" class="hidden pb-28">
+    <!-- Top Navbar -->
+    <header class="sticky top-0 z-30 glass border-b border-emerald-500/20">
+      <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <img src="./gullak-icon.png" alt="Gullak Icon" class="w-10 h-10 rounded-xl object-cover border border-amber-400/40" />
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="font-extrabold text-base tracking-tight">Gullak Pro</span>
+              <span class="px-2 py-0.5 text-[10px] font-bold uppercase rounded-full bg-emerald-500/20 text-emerald-600 dark:text-emerald-300 border border-emerald-500/30">Approved</span>
+            </div>
+            <div class="text-[11px] text-slate-500 dark:text-emerald-200/70 font-mono">
+              <span id="hdrUserName">Admin Demo</span> • <span id="hdrDeviceId">DEV-9F2A1C</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button id="privacyBtn" onclick="togglePrivacy()" class="p-2 rounded-xl bg-slate-200/70 dark:bg-white/10 hover:bg-amber-500/20 transition" title="Privacy Blur Mode">
+            <i data-lucide="eye" class="w-4 h-4"></i>
+          </button>
+          <button onclick="toggleTheme()" class="p-2 rounded-xl bg-slate-200/70 dark:bg-white/10 hover:bg-emerald-500/20 transition" title="Theme Toggle">
+            <i data-lucide="sun-moon" class="w-4 h-4"></i>
+          </button>
+          <button onclick="openEntryModal('Jama')" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1 shadow">
+            <i data-lucide="plus" class="w-3.5 h-3.5"></i> Jama
+          </button>
+          <button onclick="openEntryModal('Nikala')" class="px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold flex items-center gap-1 shadow">
+            <i data-lucide="minus" class="w-3.5 h-3.5"></i> Nikala
+          </button>
+          <button onclick="logout()" class="p-2 rounded-xl bg-slate-200/70 dark:bg-white/10 hover:bg-rose-500/20 transition" title="Logout / Test Recovery">
+            <i data-lucide="log-out" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Navigation Tabs -->
+      <div class="max-w-6xl mx-auto px-4 pb-2 flex gap-2 overflow-x-auto text-xs font-semibold">
+        <button id="navDashboard" onclick="switchView('dashboard')" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 text-white whitespace-nowrap">Dashboard &amp; Graphs</button>
+        <button id="navTransactions" onclick="switchView('transactions')" class="px-3.5 py-1.5 rounded-lg bg-slate-200/60 dark:bg-white/5 whitespace-nowrap">History (Jama/Nikala)</button>
+        <button id="navUdhaar" onclick="switchView('udhaar')" class="px-3.5 py-1.5 rounded-lg bg-slate-200/60 dark:bg-white/5 whitespace-nowrap">Udhaar &amp; Bills</button>
+        <button id="navGoals" onclick="switchView('goals')" class="px-3.5 py-1.5 rounded-lg bg-slate-200/60 dark:bg-white/5 whitespace-nowrap">Future Goals</button>
+        <button id="navSecurity" onclick="switchView('security')" class="px-3.5 py-1.5 rounded-lg bg-slate-200/60 dark:bg-white/5 whitespace-nowrap">2-Code Recovery &amp; Sheet Approval</button>
+      </div>
+    </header>
+
+    <main class="max-w-6xl mx-auto px-4 pt-6 space-y-6">
+      <!-- VIEW 1: DASHBOARD & GRAPHS -->
+      <section id="viewDashboard" class="space-y-6">
+        <!-- Smart Health & Streak Strip -->
+        <div class="glass rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4 border-l-4 border-amber-400">
+          <div class="flex items-center gap-3">
+            <div class="w-11 h-11 rounded-2xl bg-amber-500/20 text-amber-400 flex items-center justify-center font-extrabold text-lg" id="healthScoreBadge">90</div>
+            <div>
+              <div class="text-sm font-extrabold">Gullak Health Score &amp; Smart Insights</div>
+              <div id="smartInsightText" class="text-xs text-slate-500 dark:text-emerald-200/80">Aapki saving rate mast chal rahi hai!</div>
+            </div>
+          </div>
+          <div class="flex flex-wrap gap-3 text-xs font-semibold">
+            <div class="px-3 py-1.5 rounded-xl bg-emerald-500/15 text-emerald-400">Saving Rate: <strong id="savingRateLabel">0%</strong></div>
+            <div class="px-3 py-1.5 rounded-xl bg-amber-500/15 text-amber-400">Top Kharch: <strong id="topCatLabel">—</strong></div>
+          </div>
+        </div>
+
+        <!-- KPI Cards -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="glass rounded-2xl p-4">
+            <div class="text-xs text-slate-500 dark:text-emerald-200/70 font-medium">Bacha Hua Balance</div>
+            <div id="kpiBalance" class="sensitive-amt text-2xl font-extrabold text-emerald-600 dark:text-emerald-300 mt-1">₹0</div>
+            <div class="text-[11px] text-amber-500 mt-1 font-medium">Live Gullak Vault</div>
+          </div>
+          <div class="glass rounded-2xl p-4">
+            <div class="text-xs text-slate-500 dark:text-emerald-200/70 font-medium">Total Jama</div>
+            <div id="kpiJama" class="sensitive-amt text-2xl font-extrabold text-teal-600 dark:text-teal-300 mt-1">₹0</div>
+            <div class="text-[11px] text-slate-400 mt-1">All Deposits</div>
+          </div>
+          <div class="glass rounded-2xl p-4">
+            <div class="text-xs text-slate-500 dark:text-emerald-200/70 font-medium">Total Nikala</div>
+            <div id="kpiNikala" class="sensitive-amt text-2xl font-extrabold text-rose-500 mt-1">₹0</div>
+            <div class="text-[11px] text-slate-400 mt-1">All Withdrawals</div>
+          </div>
+          <div class="glass rounded-2xl p-4">
+            <div class="text-xs text-slate-500 dark:text-emerald-200/70 font-medium">Total Entries</div>
+            <div id="kpiCount" class="text-2xl font-extrabold text-amber-500 mt-1">0</div>
+            <div class="text-[11px] text-slate-400 mt-1">Synced Records</div>
+          </div>
+        </div>
+
+        <!-- Monthly Budget Alert Bar -->
+        <div class="glass rounded-2xl p-4 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="text-sm font-bold flex items-center gap-2">
+              <i data-lucide="gauge" class="w-4 h-4 text-amber-400"></i>
+              <span>Monthly Kharch Limit Alert</span>
+            </div>
+            <div class="flex items-center gap-2 text-xs">
+              <span>Limit: ₹</span>
+              <input id="budgetLimitInput" type="number" min="500" step="500" value="5000" class="w-24 rounded-lg px-2 py-1 bg-white dark:bg-black/40 border border-emerald-500/30 font-mono font-bold" />
+              <button onclick="saveBudgetLimit()" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-semibold hover:bg-emerald-500">Set</button>
+            </div>
+          </div>
+          <div class="w-full h-3 rounded-full bg-white/10 overflow-hidden">
+            <div id="budgetBar" class="h-full bg-emerald-500 transition-all duration-300" style="width: 13%"></div>
+          </div>
+          <div class="flex justify-between text-xs text-slate-400">
+            <span id="budgetStatusText" class="sensitive-amt">₹650 / ₹5,000 kharch hua (13%)</span>
+            <span id="budgetAlertBadge" class="font-bold text-emerald-400">Safe Zone</span>
+          </div>
+        </div>
+
+        <!-- Charts Row -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <div class="glass rounded-2xl p-4 lg:col-span-2">
+            <div class="flex items-center justify-between mb-3">
+              <h2 class="text-sm font-bold">Cashflow Graph (Kab Jama vs Kab Nikala)</h2>
+              <span class="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400">Live Sync</span>
+            </div>
+            <div class="relative h-64">
+              <canvas id="cashflowChart"></canvas>
+            </div>
+          </div>
+          <div class="glass rounded-2xl p-4">
+            <h2 class="text-sm font-bold mb-3">Kaise Nikala / Jama (Mode)</h2>
+            <div class="relative h-64">
+              <canvas id="modeChart"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- Category Breakdown + Future Projection -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <div class="glass rounded-2xl p-4">
+            <h2 class="text-sm font-bold mb-3">Category Breakdown</h2>
+            <div class="relative h-64">
+              <canvas id="categoryChart"></canvas>
+            </div>
+          </div>
+          <div class="glass rounded-2xl p-5 lg:col-span-2 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 class="text-sm font-bold">Future Gullak Projection Graph</h2>
+                <p id="projectionSummary" class="text-xs text-slate-500 dark:text-emerald-200/75 mt-0.5"></p>
+              </div>
+              <div class="flex items-center gap-3 bg-black/20 px-3.5 py-2 rounded-xl">
+                <label class="text-xs font-semibold whitespace-nowrap">Extra Monthly Save: <span id="extraSaveLabel" class="text-amber-400 font-bold">₹1,500</span></label>
+                <input id="extraSaveSlider" type="range" min="500" max="10000" step="500" value="1500" oninput="updateProjection()" class="w-28 sm:w-40 accent-amber-400" />
+              </div>
+            </div>
+            <div class="relative h-56">
+              <canvas id="futureChart"></canvas>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 2: TRANSACTIONS HISTORY -->
+      <section id="viewTransactions" class="hidden space-y-4">
+        <div class="glass rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+          <h2 class="text-base font-bold">Complete Entry History</h2>
+          <div class="flex flex-wrap gap-2 text-xs">
+            <input id="searchTxInput" type="text" oninput="renderTransactions()" placeholder="Search note ya category..." class="rounded-xl px-3 py-2 bg-white dark:bg-black/40 border border-emerald-500/30" />
+            <select id="filterType" onchange="renderTransactions()" class="rounded-xl px-3 py-2 bg-white dark:bg-black/40 border border-emerald-500/30">
+              <option value="ALL">Sabhi (Jama + Nikala)</option>
+              <option value="Jama">Sirf Jama (+)</option>
+              <option value="Nikala">Sirf Nikala (-)</option>
+            </select>
+            <select id="filterMode" onchange="renderTransactions()" class="rounded-xl px-3 py-2 bg-white dark:bg-black/40 border border-emerald-500/30">
+              <option value="ALL">All Modes</option>
+              <option value="UPI">UPI</option>
+              <option value="Cash">Cash</option>
+              <option value="Bank">Bank</option>
+              <option value="Card">Card</option>
+            </select>
+            <button onclick="exportCSV()" class="px-3 py-2 rounded-xl bg-amber-500 text-slate-950 font-bold hover:bg-amber-400 flex items-center gap-1">
+              <i data-lucide="download" class="w-3.5 h-3.5"></i> Export CSV
+            </button>
+          </div>
+        </div>
+        <div id="txList" class="space-y-2.5"></div>
+      </section>
+
+      <!-- VIEW 3: UDHAAR & BILLS TRACKER -->
+      <section id="viewUdhaar" class="hidden space-y-4">
+        <div class="glass rounded-2xl p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-base font-bold">Udhaar Khata (Kisko Diya / Kisse Lena Hai)</h2>
+              <p class="text-xs text-slate-400">Settled karte hi automatic aapke Gullak balance mein Jama/Nikala add ho jayega.</p>
+            </div>
+            <button onclick="openUdhaarModal()" class="px-3.5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-500">+ Naya Udhaar Entry</button>
+          </div>
+          <div id="udhaarList" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+        </div>
+      </section>
+
+      <!-- VIEW 4: FUTURE GOALS & SMART CALCULATOR -->
+      <section id="viewGoals" class="hidden space-y-4">
+        <div class="glass rounded-2xl p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <h2 class="text-base font-bold">Future Gullak Targets</h2>
+            <button onclick="openGoalModal()" class="px-3.5 py-2 rounded-xl bg-amber-500 text-slate-950 text-xs font-bold hover:bg-amber-400 transition">+ Naya Goal Banayein</button>
+          </div>
+          <div id="goalsList" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+        </div>
+
+        <!-- Daily / Weekly / Monthly Gullak Calculator -->
+        <div class="glass rounded-2xl p-5 space-y-4">
+          <h2 class="text-base font-bold flex items-center gap-2">
+            <i data-lucide="calculator" class="w-4 h-4 text-amber-400"></i>
+            Smart Gullak Target Calculator (Roz Kitna Bachayein?)
+          </h2>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-semibold mb-1">Target Kitna Chahiye (₹)</label>
+              <input id="calcTargetAmt" type="number" value="50000" oninput="calcGoalPlan()" class="w-full rounded-xl px-3.5 py-2.5 text-sm bg-white dark:bg-black/40 border border-emerald-500/30 font-mono" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold mb-1">Kitne Mahine Mein (Months)</label>
+              <input id="calcMonths" type="number" min="1" max="120" value="12" oninput="calcGoalPlan()" class="w-full rounded-xl px-3.5 py-2.5 text-sm bg-white dark:bg-black/40 border border-emerald-500/30 font-mono" />
+            </div>
+          </div>
+          <div class="grid grid-cols-3 gap-3 text-center">
+            <div class="p-3 rounded-xl bg-black/25">
+              <div class="text-[11px] text-slate-400">Roz (Daily)</div>
+              <div id="calcDailyOut" class="text-base font-extrabold text-emerald-400 mt-0.5">₹139</div>
+            </div>
+            <div class="p-3 rounded-xl bg-black/25">
+              <div class="text-[11px] text-slate-400">Hafte (Weekly)</div>
+              <div id="calcWeeklyOut" class="text-base font-extrabold text-amber-400 mt-0.5">₹962</div>
+            </div>
+            <div class="p-3 rounded-xl bg-black/25">
+              <div class="text-[11px] text-slate-400">Mahine (Monthly)</div>
+              <div id="calcMonthlyOut" class="text-base font-extrabold text-sky-400 mt-0.5">₹4,167</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 5: 2-CODE RECOVERY & GOOGLE SHEET APPROVAL -->
+      <section id="viewSecurity" class="hidden space-y-6">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <!-- 2-Code Recovery Generator -->
+          <div class="glass rounded-2xl p-5 space-y-4">
+            <div class="flex items-center justify-between">
+              <h2 class="text-base font-bold flex items-center gap-2">
+                <i data-lucide="shield-check" class="w-5 h-5 text-emerald-400"></i>
+                2-Code History Recovery Vault
+              </h2>
+              <button onclick="regenerateCodes()" class="px-3 py-1.5 rounded-lg bg-amber-500/20 text-amber-400 text-xs font-bold hover:bg-amber-500/30 transition">
+                Naya Code Generate Karein
+              </button>
+            </div>
+            <p class="text-xs text-slate-500 dark:text-emerald-200/75">
+              Agar aap phone se app delete karke dobara download karte hain, toh yeh dono codes daalte hi aapki poori history aur balance wapas aa jayega.
+            </p>
+            <div class="space-y-2.5">
+              <div class="p-3 rounded-xl bg-black/25 flex items-center justify-between">
+                <div>
+                  <div class="text-[11px] text-slate-400">1. Recovery Code</div>
+                  <div id="secRecCode" class="font-mono font-bold text-amber-400 text-base">GUL-7492-AB</div>
+                </div>
+                <button onclick="copyText('secRecCode', 'Recovery Code')" class="px-2.5 py-1.5 rounded-lg bg-white/10 text-xs hover:bg-white/20">Copy</button>
+              </div>
+              <div class="p-3 rounded-xl bg-black/25 flex items-center justify-between">
+                <div>
+                  <div class="text-[11px] text-slate-400">2. Unique Unicode Key</div>
+                  <div id="secUniCode" class="font-mono font-bold text-emerald-300 text-base">🪙₹8X4K-💎9M2P</div>
+                </div>
+                <button onclick="copyText('secUniCode', 'Unicode Key')" class="px-2.5 py-1.5 rounded-lg bg-white/10 text-xs hover:bg-white/20">Copy</button>
+              </div>
+              <div class="p-3 rounded-xl bg-black/25 flex items-center justify-between">
+                <div>
+                  <div class="text-[11px] text-slate-400">Registered Device ID</div>
+                  <div id="secDeviceId" class="font-mono text-xs text-slate-300">DEV-9F2A1C</div>
+                </div>
+                <span class="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300">Active</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Admin Approval Queue (Google Sheet Users_Approval Sync) -->
+          <div class="glass rounded-2xl p-5 space-y-4">
+            <h2 class="text-base font-bold flex items-center gap-2">
+              <i data-lucide="user-check" class="w-5 h-5 text-amber-400"></i>
+              Admin Approval Panel (Users_Approval)
+            </h2>
+            <p class="text-xs text-slate-500 dark:text-emerald-200/75">
+              Naye user ka request aapke email (<code class="font-mono">zerofiker@gmail.com</code>) aur Google Sheet mein aata hai. Yahan se bhi test approve/block kar sakte hain:
+            </p>
+            <div id="approvalList" class="space-y-2.5 max-h-64 overflow-y-auto pr-1"></div>
+          </div>
+        </div>
+
+        <!-- Live Webhook URL + Google Apps Script Code Box -->
+        <div class="glass rounded-2xl p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base font-bold">Google Apps Script (Code.gs) — Live Sheet &amp; Email Bridge</h2>
+              <p class="text-xs text-slate-500 dark:text-emerald-200/75">Is code ko apni Gullak_App_Database sheet ke Extensions &rarr; Apps Script mein paste karke Web App deploy karein.</p>
+            </div>
+            <button onclick="copyText('appsScriptCode', 'Apps Script Code')" class="px-3.5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-500 transition">
+              Copy Code.gs
+            </button>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <input id="webhookUrlInput" type="url" placeholder="Paste deployed Google Apps Script Web App URL (https://script.google.com/...)" class="flex-1 min-w-[220px] rounded-xl px-3.5 py-2 text-xs font-mono bg-white dark:bg-black/40 border border-emerald-500/30" />
+            <button onclick="saveWebhookUrl()" class="px-4 py-2 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs hover:bg-amber-400">Save Sync URL</button>
+          </div>
+          <pre id="appsScriptCode" class="p-4 rounded-xl bg-black/50 text-emerald-200 font-mono text-[11px] overflow-x-auto max-h-64 leading-relaxed"></pre>
+        </div>
+      </section>
+    </main>
+
+    <!-- STICKY FLOATING GULLAK BUBBLE -->
+    <button onclick="openEntryModal('Jama')" class="gullak-bubble float-anim fixed bottom-5 right-5 z-40 flex items-center gap-3 pl-2.5 pr-4 py-2 rounded-full bg-gradient-to-r from-emerald-700 via-emerald-600 to-teal-600 text-white">
+      <img src="./gullak-icon.png" alt="Bubble" class="w-11 h-11 rounded-full object-cover border-2 border-amber-400" />
+      <div class="text-left">
+        <div class="text-[10px] uppercase tracking-wider text-amber-300 font-bold">Gullak Balance</div>
+        <div class="sensitive-amt text-sm font-extrabold leading-tight"><span id="bubbleBalance">₹5,850</span> <span id="bubblePct" class="text-[11px] font-semibold text-emerald-200">(23%)</span></div>
+      </div>
+    </button>
+  </div>
+
+  <!-- QUICK ENTRY MODAL -->
+  <div id="entryModal" class="fixed inset-0 z-50 hidden bg-black/65 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md glass rounded-3xl p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-extrabold">Gullak Quick Entry</h3>
+        <button onclick="closeEntryModal()" class="p-1.5 rounded-lg bg-white/10 hover:bg-white/20"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <button id="btnTypeJama" type="button" onclick="setEntryType('Jama')" class="py-2.5 rounded-xl font-bold text-sm bg-emerald-600 text-white">+ Jama (Deposit)</button>
+        <button id="btnTypeNikala" type="button" onclick="setEntryType('Nikala')" class="py-2.5 rounded-xl font-bold text-sm bg-white/10 text-slate-300">- Nikala (Withdraw)</button>
+      </div>
+      <form onsubmit="saveEntry(event)" class="space-y-3">
+        <div>
+          <label class="block text-xs font-semibold mb-1">Amount (₹)</label>
+          <input id="entryAmount" type="number" min="1" step="any" required class="w-full rounded-xl px-4 py-3 text-xl font-extrabold bg-white dark:bg-black/40 border border-emerald-500/30 focus:outline-none focus:ring-2 focus:ring-emerald-500" placeholder="500" />
+          <div class="flex gap-1.5 mt-2">
+            <button type="button" onclick="addPresetAmount(100)" class="px-2.5 py-1 rounded-lg bg-white/10 text-xs font-bold hover:bg-emerald-500/25">+₹100</button>
+            <button type="button" onclick="addPresetAmount(500)" class="px-2.5 py-1 rounded-lg bg-white/10 text-xs font-bold hover:bg-emerald-500/25">+₹500</button>
+            <button type="button" onclick="addPresetAmount(1000)" class="px-2.5 py-1 rounded-lg bg-white/10 text-xs font-bold hover:bg-emerald-500/25">+₹1,000</button>
+            <button type="button" onclick="addPresetAmount(2000)" class="px-2.5 py-1 rounded-lg bg-white/10 text-xs font-bold hover:bg-emerald-500/25">+₹2,000</button>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold mb-1">Kaise (Mode)</label>
+            <select id="entryMode" class="w-full rounded-xl px-3 py-2.5 text-sm bg-white dark:bg-black/40 border border-emerald-500/30">
+              <option value="UPI">UPI</option>
+              <option value="Cash">Cash</option>
+              <option value="Bank">Bank</option>
+              <option value="Card">Card</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold mb-1">Category</label>
+            <select id="entryCategory" class="w-full rounded-xl px-3 py-2.5 text-sm bg-white dark:bg-black/40 border border-emerald-500/30">
+              <option value="Pocket Money">Pocket Money</option>
+              <option value="Salary">Salary</option>
+              <option value="Business">Business</option>
+              <option value="Food">Food</option>
+              <option value="Travel">Travel</option>
+              <option value="Shopping">Shopping</option>
+              <option value="Emergency">Emergency</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold mb-1">Date</label>
+          <input id="entryDate" type="date" required class="w-full rounded-xl px-3 py-2 text-sm bg-white dark:bg-black/40 border border-emerald-500/30" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold mb-1">Note (Optional)</label>
+          <input id="entryNote" type="text" class="w-full rounded-xl px-3 py-2 text-sm bg-white dark:bg-black/40 border border-emerald-500/30" placeholder="Kahan se aaya ya kahan nikala..." />
+        </div>
+        <button type="submit" class="w-full py-3 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-500 text-slate-950 font-extrabold text-sm shadow-lg">
+          Save &amp; Sync to Gullak Sheet
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- NEW GOAL MODAL -->
+  <div id="goalModal" class="fixed inset-0 z-50 hidden bg-black/65 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-sm glass rounded-3xl p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-extrabold">Naya Future Goal</h3>
+        <button onclick="closeGoalModal()" class="p-1.5 rounded-lg bg-white/10"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <form onsubmit="saveGoal(event)" class="space-y-3">
+        <div>
+          <label class="block text-xs font-semibold mb-1">Goal Name</label>
+          <input id="goalName" type="text" required class="w-full rounded-xl px-3 py-2 text-sm bg-white dark:bg-black/40 border border-emerald-500/30" placeholder="Jaise: New Bike Gullak" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold mb-1">Target Amount (₹)</label>
+          <input id="goalTarget" type="number" min="100" required class="w-full rounded-xl px-3 py-2 text-sm bg-white dark:bg-black/40 border border-emerald-500/30" placeholder="50000" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold mb-1">Target Date</label>
+          <input id="goalDate" type="date" required class="w-full rounded-xl px-3 py-2 text-sm bg-white dark:bg-black/40 border border-emerald-500/30" />
+        </div>
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-600 text-white font-bold text-sm">Create Goal</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- NEW UDHAAR MODAL -->
+  <div id="udhaarModal" class="fixed inset-0 z-50 hidden bg-black/65 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-sm glass rounded-3xl p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-extrabold">Naya Udhaar / Bill</h3>
+        <button onclick="closeUdhaarModal()" class="p-1.5 rounded-lg bg-white/10"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <form onsubmit="saveUdhaar(event)" class="space-y-3">
+        <div>
+          <label class="block text-xs font-semibold mb-1">Vyakti / Bill Name</label>
+          <input id="udhaarPerson" type="text" required class="w-full rounded-xl px-3 py-2 text-sm bg-white dark:bg-black/40 border border-emerald-500/30" placeholder="Jaise: Rohan ya Bijli Bill" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold mb-1">Type</label>
+          <select id="udhaarType" class="w-full rounded-xl px-3 py-2 text-sm bg-white dark:bg-black/40 border border-emerald-500/30">
+            <option value="Lena">Lena Hai (Maine Diya)</option>
+            <option value="Dena">Dena Hai (Maine Liya / Bill)</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold mb-1">Amount (₹)</label>
+          <input id="udhaarAmount" type="number" min="1" required class="w-full rounded-xl px-3 py-2 text-sm bg-white dark:bg-black/40 border border-emerald-500/30" placeholder="1200" />
+        </div>
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-600 text-white font-bold text-sm">Save Udhaar</button>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'gullak_vault_state_v2';
+
+    function getDeviceId() {
+      try {
+        let id = localStorage.getItem('gullak_device_id');
+        if (!id) {
+          id = 'DEV-' + Math.random().toString(36).substring(2, 8).toUpperCase();
+          localStorage.setItem('gullak_device_id', id);
+        }
+        return id;
+      } catch (e) {
+        return 'DEV-9F2A1C';
+      }
+    }
+
+    function getDeviceInfo() {
+      const ua = navigator.userAgent;
+      if (/Android/i.test(ua)) return 'Android Browser';
+      if (/iPhone|iPad/i.test(ua)) return 'iOS Safari';
+      return 'Desktop Web';
+    }
+
+    const defaultState = {
+      currentUserId: null,
+      budgetLimit: 5000,
+      webhookUrl: '',
+      users: [
+        {
+          userId: 'USR-001',
+          name: 'Admin Demo',
+          contact: 'zerofiker@gmail.com',
+          deviceId: 'DEV-9F2A1C',
+          deviceInfo: 'Android Chrome',
+          recoveryCode: 'GUL-7492-AB',
+          unicodeKey: '🪙₹8X4K-💎9M2P',
+          status: 'Approved',
+          requestedAt: '2026-12-06 13:00'
+        },
+        {
+          userId: 'USR-002',
+          name: 'Rahul Sharma',
+          contact: 'rahul@example.com',
+          deviceId: 'DEV-3B8E7D',
+          deviceInfo: 'iOS Safari',
+          recoveryCode: 'GUL-3185-ZQ',
+          unicodeKey: '🪙₹2P9L-💎4W7N',
+          status: 'Pending',
+          requestedAt: '2026-12-06 13:10'
+        }
+      ],
+      transactions: [
+        { id: 'TXN-001', userId: 'USR-001', date: '2026-12-01', time: '09:30:00', type: 'Jama', amount: 5000, mode: 'UPI', category: 'Salary', note: 'Monthly Salary Deposit' },
+        { id: 'TXN-002', userId: 'USR-001', date: '2026-12-05', time: '13:15:00', type: 'Nikala', amount: 650, mode: 'Cash', category: 'Food', note: 'Grocery & Snacks' },
+        { id: 'TXN-003', userId: 'USR-001', date: '2026-12-10', time: '18:45:00', type: 'Jama', amount: 1500, mode: 'Bank', category: 'Pocket Money', note: 'Allowance transfer' }
+      ],
+      goals: [
+        { id: 'G-01', userId: 'USR-001', name: 'Emergency Gullak', target: 25000, targetDate: '2027-06-01' }
+      ],
+      udhaars: [
+        { id: 'UDH-01', userId: 'USR-001', person: 'Vikas (Dost)', type: 'Lena', amount: 800, settled: false },
+        { id: 'UDH-02', userId: 'USR-001', person: 'WiFi Monthly Bill', type: 'Dena', amount: 599, settled: false }
+      ]
+    };
+
+    let state = loadState();
+    let entryType = 'Jama';
+    let lastPendingUserId = null;
+    let charts = { cashflow: null, mode: null, category: null, future: null };
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      return JSON.parse(JSON.stringify(defaultState));
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {}
+    }
+
+    function showToast(msg, isError = false) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.className = `fixed top-4 right-4 z-50 max-w-sm rounded-xl px-4 py-3 text-sm font-semibold shadow-xl border ${
+        isError ? 'bg-rose-600 text-white border-rose-400' : 'bg-emerald-600 text-white border-emerald-400'
+      }`;
+      el.classList.remove('hidden');
+      setTimeout(() => el.classList.add('hidden'), 3200);
+    }
+
+    function generatePair() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      const rand = (n) => Array.from({ length: n }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
+      return {
+        recoveryCode: `GUL-${rand(4)}-${rand(2)}`,
+        unicodeKey: `🪙₹${rand(4)}-💎${rand(4)}`
+      };
+    }
+
+    function switchAuthTab(tab) {
+      document.getElementById('loginForm').classList.toggle('hidden', tab !== 'login');
+      document.getElementById('registerForm').classList.toggle('hidden', tab !== 'register');
+      document.getElementById('recoverForm').classList.toggle('hidden', tab !== 'recover');
+      ['login', 'register', 'recover'].forEach(t => {
+        const btn = document.getElementById('tabBtn' + t.charAt(0).toUpperCase() + t.slice(1));
+        btn.className = t === tab
+          ? 'py-2 rounded-lg bg-emerald-600 text-white transition'
+          : 'py-2 rounded-lg text-slate-600 dark:text-slate-300 transition';
+      });
+    }
+
+    function handleLogin(e) {
+      e.preventDefault();
+      const val = document.getElementById('loginIdentifier').value.trim().toLowerCase();
+      const user = state.users.find(u => u.userId.toLowerCase() === val || u.contact.toLowerCase() === val);
+      if (!user) return showToast('Account nahi mila. New Account banayein.', true);
+      if (user.status !== 'Approved') {
+        lastPendingUserId = user.userId;
+        document.getElementById('pendingBox').classList.remove('hidden');
+        document.getElementById('pendingMsg').textContent = `${user.name} (${user.userId}) abhi ${user.status} hai. Google Sheet Users_Approval mein Approve hone ke baad hi login hoga.`;
+        document.getElementById('newRecCode').textContent = user.recoveryCode;
+        document.getElementById('newUniCode').textContent = user.unicodeKey;
+        return showToast('Approval Pending! Admin approval zaroori hai.', true);
+      }
+      state.currentUserId = user.userId;
+      saveState();
+      enterApp();
+    }
+
+    function handleRegister(e) {
+      e.preventDefault();
+      const name = document.getElementById('regName').value.trim();
+      const contact = document.getElementById('regContact').value.trim();
+      const codes = generatePair();
+      const newId = 'USR-' + String(state.users.length + 1).padStart(3, '0');
+      const newUser = {
+        userId: newId,
+        name,
+        contact,
+        deviceId: getDeviceId(),
+        deviceInfo: getDeviceInfo(),
+        recoveryCode: codes.recoveryCode,
+        unicodeKey: codes.unicodeKey,
+        status: 'Pending',
+        requestedAt: new Date().toISOString().slice(0, 16).replace('T', ' ')
+      };
+      state.users.push(newUser);
+      saveState();
+      lastPendingUserId = newId;
+      document.getElementById('pendingBox').classList.remove('hidden');
+      document.getElementById('pendingMsg').textContent = `Request (${newId}) Google Sheet aur zerofiker@gmail.com par bhej di gayi hai. Dono codes sambhal kar rakhein:`;
+      document.getElementById('newRecCode').textContent = codes.recoveryCode;
+      document.getElementById('newUniCode').textContent = codes.unicodeKey;
+      showToast('Approval Request bheji gayi!');
+    }
+
+    function simulateApproveLatest() {
+      if (!lastPendingUserId) return;
+      const u = state.users.find(x => x.userId === lastPendingUserId);
+      if (!u) return;
+      u.status = 'Approved';
+      state.currentUserId = u.userId;
+      saveState();
+      document.getElementById('pendingBox').classList.add('hidden');
+      showToast(`${u.name} Approved! Ab aap app use kar sakte hain.`);
+      enterApp();
+    }
+
+    function handleRecovery(e) {
+      e.preventDefault();
+      const rc = document.getElementById('recCodeInput').value.trim();
+      const uk = document.getElementById('recUnicodeInput').value.trim();
+      const user = state.users.find(u => u.recoveryCode === rc && u.unicodeKey === uk);
+      if (!user) return showToast('Recovery Code ya Unicode Key galat hai!', true);
+      if (user.status !== 'Approved') return showToast(`Account ${user.status} hai. Admin approval ke baad recover hoga.`, true);
+      user.deviceId = getDeviceId();
+      user.deviceInfo = getDeviceInfo();
+      state.currentUserId = user.userId;
+      saveState();
+      showToast('2-Code Verified! Purani history recover ho gayi.');
+      enterApp();
+    }
+
+    function logout() {
+      state.currentUserId = null;
+      saveState();
+      document.getElementById('appShell').classList.add('hidden');
+      document.getElementById('authScreen').classList.remove('hidden');
+    }
+
+    function enterApp() {
+      const user = state.users.find(u => u.userId === state.currentUserId);
+      if (!user) return;
+      document.getElementById('authScreen').classList.add('hidden');
+      document.getElementById('appShell').classList.remove('hidden');
+      document.getElementById('hdrUserName').textContent = user.name;
+      document.getElementById('hdrDeviceId').textContent = user.deviceId;
+      document.getElementById('secRecCode').textContent = user.recoveryCode;
+      document.getElementById('secUniCode').textContent = user.unicodeKey;
+      document.getElementById('secDeviceId').textContent = `${user.deviceId} (${user.deviceInfo})`;
+      document.getElementById('entryDate').value = new Date().toISOString().slice(0, 10);
+      document.getElementById('budgetLimitInput').value = state.budgetLimit || 5000;
+      document.getElementById('webhookUrlInput').value = state.webhookUrl || '';
+      renderAll();
+      calcGoalPlan();
+    }
+
+    function switchView(view) {
+      ['dashboard', 'transactions', 'udhaar', 'goals', 'security'].forEach(v => {
+        const cap = v.charAt(0).toUpperCase() + v.slice(1);
+        document.getElementById('view' + cap).classList.toggle('hidden', v !== view);
+        document.getElementById('nav' + cap).className = v === view
+          ? 'px-3.5 py-1.5 rounded-lg bg-emerald-600 text-white whitespace-nowrap'
+          : 'px-3.5 py-1.5 rounded-lg bg-slate-200/60 dark:bg-white/5 whitespace-nowrap';
+      });
+      if (view === 'dashboard') renderCharts();
+    }
+
+    function getUserTx() {
+      return state.transactions.filter(t => t.userId === state.currentUserId);
+    }
+
+    function getMetrics() {
+      const txs = getUserTx();
+      const jama = txs.filter(t => t.type === 'Jama').reduce((s, t) => s + Number(t.amount), 0);
+      const nikala = txs.filter(t => t.type === 'Nikala').reduce((s, t) => s + Number(t.amount), 0);
+      return { jama, nikala, balance: jama - nikala, count: txs.length };
+    }
+
+    function renderAll() {
+      const m = getMetrics();
+      document.getElementById('kpiBalance').textContent = '₹' + m.balance.toLocaleString('en-IN');
+      document.getElementById('kpiJama').textContent = '₹' + m.jama.toLocaleString('en-IN');
+      document.getElementById('kpiNikala').textContent = '₹' + m.nikala.toLocaleString('en-IN');
+      document.getElementById('kpiCount').textContent = m.count;
+      document.getElementById('bubbleBalance').textContent = '₹' + m.balance.toLocaleString('en-IN');
+
+      const rate = m.jama > 0 ? Math.max(0, Math.round(((m.jama - m.nikala) / m.jama) * 100)) : 0;
+      document.getElementById('savingRateLabel').textContent = rate + '%';
+      document.getElementById('healthScoreBadge').textContent = Math.min(100, Math.max(25, rate + 10));
+
+      const expenses = getUserTx().filter(t => t.type === 'Nikala');
+      const catTotals = {};
+      expenses.forEach(t => { catTotals[t.category] = (catTotals[t.category] || 0) + t.amount; });
+      const topCat = Object.entries(catTotals).sort((a, b) => b[1] - a[1])[0];
+      document.getElementById('topCatLabel').textContent = topCat ? `${topCat[0]} (₹${topCat[1].toLocaleString('en-IN')})` : 'None';
+      document.getElementById('smartInsightText').textContent = rate >= 50
+        ? `Zabardast! Aap apni kamai ka ${rate}% bacha rahe hain.`
+        : `Dhyan dein: Saving rate ${rate}% hai, thoda kharch kam karein.`;
+
+      const limit = Number(state.budgetLimit || 5000);
+      const pctBudget = limit > 0 ? Math.min(100, Math.round((m.nikala / limit) * 100)) : 0;
+      const bar = document.getElementById('budgetBar');
+      bar.style.width = pctBudget + '%';
+      bar.className = `h-full transition-all duration-300 ${pctBudget >= 90 ? 'bg-rose-500' : pctBudget >= 70 ? 'bg-amber-400' : 'bg-emerald-500'}`;
+      document.getElementById('budgetStatusText').textContent = `₹${m.nikala.toLocaleString('en-IN')} / ₹${limit.toLocaleString('en-IN')} kharch hua (${pctBudget}%)`;
+      const badge = document.getElementById('budgetAlertBadge');
+      badge.textContent = pctBudget >= 90 ? 'Limit Cross Alert!' : pctBudget >= 70 ? 'Warning Zone' : 'Safe Zone';
+      badge.className = `font-bold ${pctBudget >= 90 ? 'text-rose-400' : pctBudget >= 70 ? 'text-amber-400' : 'text-emerald-400'}`;
+
+      const userGoals = state.goals.filter(g => g.userId === state.currentUserId);
+      const primaryGoal = userGoals[0];
+      const pct = primaryGoal && primaryGoal.target > 0 ? Math.min(100, Math.round((m.balance / primaryGoal.target) * 100)) : 0;
+      document.getElementById('bubblePct').textContent = `(${pct}%)`;
+
+      renderTransactions();
+      renderUdhaars();
+      renderGoals(m.balance);
+      renderApprovals();
+      renderCharts();
+    }
+
+    function saveBudgetLimit() {
+      state.budgetLimit = Math.max(500, Number(document.getElementById('budgetLimitInput').value || 5000));
+      saveState();
+      renderAll();
+      showToast('Monthly Kharch Limit update ho gayi!');
+    }
+
+    function renderTransactions() {
+      const q = document.getElementById('searchTxInput').value.trim().toLowerCase();
+      const typeF = document.getElementById('filterType').value;
+      const modeF = document.getElementById('filterMode').value;
+      let txs = getUserTx().slice().reverse();
+      if (typeF !== 'ALL') txs = txs.filter(t => t.type === typeF);
+      if (modeF !== 'ALL') txs = txs.filter(t => t.mode === modeF);
+      if (q) txs = txs.filter(t => (t.category + ' ' + (t.note || '') + ' ' + t.mode).toLowerCase().includes(q));
+
+      const list = document.getElementById('txList');
+      if (!txs.length) {
+        list.innerHTML = '<div class="glass rounded-2xl p-6 text-center text-sm text-slate-400">Koi entry nahi mili. Neeche Gullak Bubble se pehli entry karein!</div>';
+        return;
+      }
+      list.innerHTML = txs.map(t => `
+        <div class="glass rounded-2xl p-3.5 flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl flex items-center justify-center font-bold text-sm ${t.type === 'Jama' ? 'bg-emerald-500/20 text-emerald-400' : 'bg-rose-500/20 text-rose-400'}">
+              ${t.type === 'Jama' ? '+' : '-'}
+            </div>
+            <div>
+              <div class="font-bold text-sm">${t.category} <span class="text-[11px] font-normal px-2 py-0.5 rounded-full bg-white/10 ml-1">${t.mode}</span></div>
+              <div class="text-xs text-slate-400">${t.date} • ${t.note || 'No note'}</div>
+            </div>
+          </div>
+          <div class="flex items-center gap-3">
+            <div class="sensitive-amt font-extrabold text-sm ${t.type === 'Jama' ? 'text-emerald-400' : 'text-rose-400'}">
+              ${t.type === 'Jama' ? '+' : '-'}₹${Number(t.amount).toLocaleString('en-IN')}
+            </div>
+            <button onclick="deleteTx('${t.id}')" class="p-1.5 rounded-lg bg-white/5 hover:bg-rose-500/20 text-slate-400 hover:text-rose-400" title="Delete Entry">
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+        </div>
+      `).join('');
+      if (typeof lucide !== 'undefined') lucide.createIcons();
+    }
+
+    function deleteTx(id) {
+      state.transactions = state.transactions.filter(t => t.id !== id);
+      saveState();
+      renderAll();
+      showToast('Entry delete ho gayi.');
+    }
+
+    function exportCSV() {
+      const txs = getUserTx();
+      const rows = [['ID', 'Date', 'Time', 'Type', 'Amount', 'Mode', 'Category', 'Note']];
+      txs.forEach(t => rows.push([t.id, t.date, t.time, t.type, t.amount, t.mode, t.category, (t.note || '').replace(/,/g, ' ')]));
+      const csv = rows.map(r => r.join(',')).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Gullak_Statement_${state.currentUserId}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Gullak CSV statement download ho gaya!');
+    }
+
+    function renderUdhaars() {
+      const box = document.getElementById('udhaarList');
+      const items = (state.udhaars || []).filter(u => u.userId === state.currentUserId);
+      if (!items.length) {
+        box.innerHTML = '<div class="text-sm text-slate-400">Koi Udhaar ya pending bill nahi hai.</div>';
+        return;
+      }
+      box.innerHTML = items.map(u => `
+        <div class="p-4 rounded-2xl bg-black/25 border border-emerald-500/20 flex items-center justify-between gap-3">
+          <div>
+            <div class="font-bold text-sm">${u.person}</div>
+            <div class="text-xs ${u.type === 'Lena' ? 'text-emerald-400' : 'text-rose-400'}">${u.type === 'Lena' ? 'Lena Hai (Receivable)' : 'Dena Hai (Payable)'}</div>
+          </div>
+          <div class="flex items-center gap-2.5">
+            <span class="sensitive-amt font-extrabold text-sm">₹${Number(u.amount).toLocaleString('en-IN')}</span>
+            ${u.settled
+              ? '<span class="px-2.5 py-1 rounded-lg bg-white/10 text-[11px] text-slate-400">Settled</span>'
+              : `<button onclick="settleUdhaar('${u.id}')" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-500">Settle</button>`}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function openUdhaarModal() { document.getElementById('udhaarModal').classList.remove('hidden'); }
+    function closeUdhaarModal() { document.getElementById('udhaarModal').classList.add('hidden'); }
+    function saveUdhaar(e) {
+      e.preventDefault();
+      if (!state.udhaars) state.udhaars = [];
+      state.udhaars.push({
+        id: 'UDH-' + String(state.udhaars.length + 1).padStart(2, '0'),
+        userId: state.currentUserId,
+        person: document.getElementById('udhaarPerson').value.trim(),
+        type: document.getElementById('udhaarType').value,
+        amount: Number(document.getElementById('udhaarAmount').value),
+        settled: false
+      });
+      saveState();
+      closeUdhaarModal();
+      document.getElementById('udhaarPerson').value = '';
+      document.getElementById('udhaarAmount').value = '';
+      renderUdhaars();
+      showToast('Udhaar record save ho gaya!');
+    }
+
+    function settleUdhaar(id) {
+      const u = state.udhaars.find(x => x.id === id);
+      if (!u || u.settled) return;
+      u.settled = true;
+      const txType = u.type === 'Lena' ? 'Jama' : 'Nikala';
+      state.transactions.push({
+        id: 'TXN-' + String(state.transactions.length + 1).padStart(3, '0'),
+        userId: state.currentUserId,
+        date: new Date().toISOString().slice(0, 10),
+        time: new Date().toTimeString().slice(0, 8),
+        type: txType,
+        amount: u.amount,
+        mode: 'UPI',
+        category: 'Udhaar Settled',
+        note: `${u.person} (${u.type})`
+      });
+      saveState();
+      renderAll();
+      showToast(`${u.person} settled & Gullak mein ${txType} add ho gaya!`);
+    }
+
+    function renderGoals(balance) {
+      const list = document.getElementById('goalsList');
+      const goals = state.goals.filter(g => g.userId === state.currentUserId);
+      if (!goals.length) {
+        list.innerHTML = '<div class="text-sm text-slate-400">Koi goal set nahi hai.</div>';
+        return;
+      }
+      list.innerHTML = goals.map(g => {
+        const pct = Math.min(100, Math.max(0, (balance / g.target) * 100)).toFixed(1);
+        const rem = Math.max(0, g.target - balance);
+        return `
+          <div class="p-4 rounded-2xl bg-black/25 border border-emerald-500/20 space-y-2.5">
+            <div class="flex justify-between items-center">
+              <div class="font-bold text-sm">${g.name}</div>
+              <span class="text-xs font-mono text-amber-400">${g.targetDate}</span>
+            </div>
+            <div class="w-full h-2.5 rounded-full bg-white/10 overflow-hidden">
+              <div class="h-full bg-gradient-to-r from-emerald-500 to-amber-400" style="width:${pct}%"></div>
+            </div>
+            <div class="flex justify-between text-xs text-slate-300">
+              <span class="sensitive-amt">Saved: <strong>₹${balance.toLocaleString('en-IN')}</strong> (${pct}%)</span>
+              <span class="sensitive-amt">Baki: <strong>₹${rem.toLocaleString('en-IN')}</strong></span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function calcGoalPlan() {
+      const target = Math.max(0, Number(document.getElementById('calcTargetAmt').value || 0));
+      const months = Math.max(1, Number(document.getElementById('calcMonths').value || 1));
+      const monthly = Math.ceil(target / months);
+      const weekly = Math.ceil(target / (months * 4.33));
+      const daily = Math.ceil(target / (months * 30));
+      document.getElementById('calcDailyOut').textContent = '₹' + daily.toLocaleString('en-IN');
+      document.getElementById('calcWeeklyOut').textContent = '₹' + weekly.toLocaleString('en-IN');
+      document.getElementById('calcMonthlyOut').textContent = '₹' + monthly.toLocaleString('en-IN');
+    }
+
+    function renderApprovals() {
+      const box = document.getElementById('approvalList');
+      box.innerHTML = state.users.map(u => `
+        <div class="p-3 rounded-xl bg-black/25 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div>
+            <div class="font-bold">${u.name} <span class="font-mono text-[10px] opacity-70">(${u.userId} • ${u.deviceId})</span></div>
+            <div class="text-[11px] text-slate-400">${u.contact} • ${u.status}</div>
+          </div>
+          <div class="flex gap-1.5">
+            <button onclick="setUserStatus('${u.userId}', 'Approved')" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-semibold hover:bg-emerald-500">Approve</button>
+            <button onclick="setUserStatus('${u.userId}', 'Blocked')" class="px-2.5 py-1 rounded-lg bg-rose-600 text-white font-semibold hover:bg-rose-500">Block</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function setUserStatus(uid, status) {
+      const u = state.users.find(x => x.userId === uid);
+      if (!u) return;
+      u.status = status;
+      saveState();
+      renderApprovals();
+      showToast(`${u.name} ka status "${status}" set ho gaya!`);
+    }
+
+    function renderCharts() {
+      const txs = getUserTx();
+      const dates = [...new Set(txs.map(t => t.date))].sort();
+      const jamaData = dates.map(d => txs.filter(t => t.date === d && t.type === 'Jama').reduce((s, t) => s + t.amount, 0));
+      const nikalaData = dates.map(d => txs.filter(t => t.date === d && t.type === 'Nikala').reduce((s, t) => s + t.amount, 0));
+
+      if (charts.cashflow) charts.cashflow.destroy();
+      charts.cashflow = new Chart(document.getElementById('cashflowChart'), {
+        type: 'bar',
+        data: {
+          labels: dates.length ? dates : ['No Data'],
+          datasets: [
+            { label: 'Jama (₹)', data: jamaData.length ? jamaData : [0], backgroundColor: '#10b981', borderRadius: 6 },
+            { label: 'Nikala (₹)', data: nikalaData.length ? nikalaData : [0], backgroundColor: '#f43f5e', borderRadius: 6 }
+          ]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: '#cbd5e1' } } }, scales: { x: { ticks: { color: '#94a3b8' } }, y: { ticks: { color: '#94a3b8' } } } }
+      });
+
+      const modes = ['UPI', 'Cash', 'Bank', 'Card'];
+      const modeTotals = modes.map(m => txs.filter(t => t.mode === m).reduce((s, t) => s + t.amount, 0));
+      if (charts.mode) charts.mode.destroy();
+      charts.mode = new Chart(document.getElementById('modeChart'), {
+        type: 'doughnut',
+        data: {
+          labels: modes,
+          datasets: [{ data: modeTotals, backgroundColor: ['#10b981', '#eab308', '#38bdf8', '#a855f7'], borderWidth: 0 }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { color: '#cbd5e1' } } } }
+      });
+
+      const catMap = {};
+      txs.forEach(t => { catMap[t.category] = (catMap[t.category] || 0) + t.amount; });
+      const catLabels = Object.keys(catMap);
+      const catVals = Object.values(catMap);
+      if (charts.category) charts.category.destroy();
+      charts.category = new Chart(document.getElementById('categoryChart'), {
+        type: 'polarArea',
+        data: {
+          labels: catLabels.length ? catLabels : ['No Data'],
+          datasets: [{ data: catVals.length ? catVals : [1], backgroundColor: ['rgba(16,185,129,0.75)', 'rgba(234,179,8,0.75)', 'rgba(56,189,248,0.75)', 'rgba(244,63,94,0.75)', 'rgba(168,85,247,0.75)'] }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { color: '#cbd5e1' } } } }
+      });
+
+      updateProjection();
+    }
+
+    function updateProjection() {
+      const m = getMetrics();
+      const extra = Number(document.getElementById('extraSaveSlider').value);
+      document.getElementById('extraSaveLabel').textContent = '₹' + extra.toLocaleString('en-IN');
+
+      const months = ['Now', 'M+1', 'M+2', 'M+3', 'M+4', 'M+5', 'M+6'];
+      const baseSeries = months.map((_, i) => m.balance + i * 1000);
+      const boostedSeries = months.map((_, i) => m.balance + i * (1000 + extra));
+      const userGoals = state.goals.filter(g => g.userId === state.currentUserId);
+      const targetVal = userGoals.length ? userGoals[0].target : 25000;
+
+      const monthsToGoal = Math.max(1, Math.ceil(Math.max(0, targetVal - m.balance) / (1000 + extra)));
+      document.getElementById('projectionSummary').textContent = `Har mahine ₹${(1000 + extra).toLocaleString('en-IN')} bachane par ₹${targetVal.toLocaleString('en-IN')} ka target lagbhag ${monthsToGoal} mahine mein poora hoga.`;
+
+      if (charts.future) charts.future.destroy();
+      charts.future = new Chart(document.getElementById('futureChart'), {
+        type: 'line',
+        data: {
+          labels: months,
+          datasets: [
+            { label: 'Normal Saving', data: baseSeries, borderColor: '#94a3b8', borderDash: [5, 5], tension: 0.3 },
+            { label: 'Boosted Gullak Plan', data: boostedSeries, borderColor: '#eab308', backgroundColor: 'rgba(234,179,8,0.15)', fill: true, tension: 0.3 }
+          ]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: '#cbd5e1' } } }, scales: { x: { ticks: { color: '#94a3b8' } }, y: { ticks: { color: '#94a3b8' } } } }
+      });
+    }
+
+    function openEntryModal(type) {
+      setEntryType(type);
+      document.getElementById('entryModal').classList.remove('hidden');
+    }
+    function closeEntryModal() { document.getElementById('entryModal').classList.add('hidden'); }
+    function setEntryType(type) {
+      entryType = type;
+      document.getElementById('btnTypeJama').className = type === 'Jama' ? 'py-2.5 rounded-xl font-bold text-sm bg-emerald-600 text-white' : 'py-2.5 rounded-xl font-bold text-sm bg-white/10 text-slate-300';
+      document.getElementById('btnTypeNikala').className = type === 'Nikala' ? 'py-2.5 rounded-xl font-bold text-sm bg-rose-600 text-white' : 'py-2.5 rounded-xl font-bold text-sm bg-white/10 text-slate-300';
+    }
+    function addPresetAmount(val) {
+      const inp = document.getElementById('entryAmount');
+      inp.value = Number(inp.value || 0) + val;
+    }
+
+    function saveEntry(e) {
+      e.preventDefault();
+      const amount = Number(document.getElementById('entryAmount').value);
+      const mode = document.getElementById('entryMode').value;
+      const category = document.getElementById('entryCategory').value;
+      const date = document.getElementById('entryDate').value;
+      const note = document.getElementById('entryNote').value.trim();
+
+      state.transactions.push({
+        id: 'TXN-' + String(state.transactions.length + 1).padStart(3, '0'),
+        userId: state.currentUserId,
+        date,
+        time: new Date().toTimeString().slice(0, 8),
+        type: entryType,
+        amount,
+        mode,
+        category,
+        note
+      });
+      saveState();
+      closeEntryModal();
+      document.getElementById('entryAmount').value = '';
+      document.getElementById('entryNote').value = '';
+      renderAll();
+      if (entryType === 'Jama' && typeof confetti === 'function') {
+        confetti({ particleCount: 45, spread: 60, origin: { y: 0.8 } });
+      }
+      showToast(`${entryType}: ₹${amount.toLocaleString('en-IN')} save ho gaya!`);
+    }
+
+    function openGoalModal() { document.getElementById('goalModal').classList.remove('hidden'); }
+    function closeGoalModal() { document.getElementById('goalModal').classList.add('hidden'); }
+    function saveGoal(e) {
+      e.preventDefault();
+      state.goals.push({
+        id: 'G-' + String(state.goals.length + 1).padStart(2, '0'),
+        userId: state.currentUserId,
+        name: document.getElementById('goalName').value.trim(),
+        target: Number(document.getElementById('goalTarget').value),
+        targetDate: document.getElementById('goalDate').value
+      });
+      saveState();
+      closeGoalModal();
+      renderAll();
+      showToast('Naya Future Goal add ho gaya!');
+    }
+
+    function regenerateCodes() {
+      const user = state.users.find(u => u.userId === state.currentUserId);
+      if (!user) return;
+      const pair = generatePair();
+      user.recoveryCode = pair.recoveryCode;
+      user.unicodeKey = pair.unicodeKey;
+      saveState();
+      document.getElementById('secRecCode').textContent = pair.recoveryCode;
+      document.getElementById('secUniCode').textContent = pair.unicodeKey;
+      showToast('Naya Recovery Code + Unicode Key generate ho gaya!');
+    }
+
+    function saveWebhookUrl() {
+      state.webhookUrl = document.getElementById('webhookUrlInput').value.trim();
+      saveState();
+      showToast('Apps Script Sync URL save ho gaya!');
+    }
+
+    function copyText(elId, label) {
+      const text = document.getElementById(elId).textContent;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast(`${label} copied!`)).catch(() => fallbackCopy(text, label));
+      } else {
+        fallbackCopy(text, label);
+      }
+    }
+
+    function fallbackCopy(text, label) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      showToast(`${label} copied!`);
+    }
+
+    function toggleTheme() {
+      document.documentElement.classList.toggle('dark');
+    }
+
+    function togglePrivacy() {
+      document.body.classList.toggle('privacy-active');
+      showToast(document.body.classList.contains('privacy-active') ? 'Privacy Blur ON' : 'Privacy Blur OFF');
+    }
+
+    const appsScriptTemplate = `const SHEET_ID = "1j6SlYk836NDPhXteSuj18nekQ9uZoQAkUu1s_ApTSoM";
+const ADMIN_EMAIL = "zerofiker@gmail.com";
+
+function doPost(e) {
+  const data = JSON.parse(e.postData.contents);
+  const ss = SpreadsheetApp.openById(SHEET_ID);
+  const usersSheet = ss.getSheetByName("Users_Approval");
+
+  if (data.action === "register") {
+    usersSheet.appendRow([
+      data.userId, data.name, data.contact, data.deviceId,
+      data.deviceInfo, data.recoveryCode, data.unicodeKey,
+      "Pending", new Date(), ""
+    ]);
+    MailApp.sendEmail(ADMIN_EMAIL,
+      "New Gullak App Approval Request: " + data.name,
+      "User ID: " + data.userId + "\\nDevice: " + data.deviceId +
+      "\\nApprove karne ke liye Google Sheet kholein:\\nhttps://docs.google.com/spreadsheets/d/" + SHEET_ID
+    );
+    return json({ status: "Pending" });
+  }
+
+  if (data.action === "recover") {
+    const rows = usersSheet.getDataRange().getValues();
+    for (let i = 1; i < rows.length; i++) {
+      if (rows[i][5] === data.recoveryCode && rows[i][6] === data.unicodeKey) {
+        if (rows[i][7] !== "Approved") return json({ ok: false, error: "Not Approved" });
+        usersSheet.getRange(i + 1, 4).setValue(data.newDeviceId);
+        const tx = ss.getSheetByName("Transactions").getDataRange().getValues()
+          .filter((r, idx) => idx > 0 && r[9] === rows[i][0]);
+        return json({ ok: true, user: rows[i][0], transactions: tx });
+      }
+    }
+    return json({ ok: false, error: "Invalid Codes" });
+  }
+
+  if (data.action === "addTransaction") {
+    ss.getSheetByName("Transactions").appendRow([
+      data.id, data.date, data.time, data.type, data.amount,
+      data.mode, data.category, data.note, data.email, data.userId, data.deviceId
+    ]);
+    return json({ ok: true });
+  }
+}
+
+function json(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj))
+    .setMimeType(ContentService.MimeType.JSON);
+}`;
+
+    window.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('currentDeviceBadge').textContent = getDeviceId();
+      try {
+        const iconHref = document.getElementById('appFavicon').href;
+        const manifest = {
+          name: 'Gullak Pro',
+          short_name: 'Gullak',
+          start_url: '.',
+          display: 'standalone',
+          background_color: '#041d17',
+          theme_color: '#041d17',
+          icons: [{ src: iconHref, sizes: '1024x1024', type: 'image/png', purpose: 'any maskable' }]
+        };
+        const blob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
+        document.getElementById('appManifest').href = URL.createObjectURL(blob);
+      } catch (e) {}
+      document.getElementById('appsScriptCode').textContent = appsScriptTemplate;
+      if (typeof lucide !== 'undefined') lucide.createIcons();
+      if (state.currentUserId) enterApp();
+    });
+  </script>
+</body>
+</html>
